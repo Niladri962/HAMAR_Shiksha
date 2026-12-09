@@ -432,7 +432,8 @@
     try {
       me = await HS.api("/api/auth/me");
       try { localStorage.setItem("hs_me_" + portal, JSON.stringify({ name: me.name, login_id: me.login_id, portal: me.portal,
-        role: me.role, scope: me.scope, language: me.language, demo_mode: me.demo_mode })); } catch (_) { /* ignore */ }
+        role: me.role, scope: me.scope, language: me.language, demo_mode: me.demo_mode,
+        demo_notices: me.demo_notices })); } catch (_) { /* ignore */ }
     } catch (e) {
       if (e.status !== 0) return null;
       // Offline: continue with the last known (non-sensitive) profile; data comes from the sync cache.
@@ -443,7 +444,7 @@
     if (me.portal !== portal) { location.href = `/${me.portal}/dashboard`; return null; }
     HS.me = me;
     if (me.language && !storedLang()) HS.setLang(me.language, false);
-    if (me.demo_mode) {
+    if (me.demo_mode && me.demo_notices !== false) {
       document.body.prepend(el("div", { class: "banner banner-demo", role: "note", "data-i18n": "demo_banner" }, HS.t("demo_banner")));
     }
     const who = document.getElementById("who");
@@ -453,7 +454,7 @@
     langBtn?.addEventListener("click", () => HS.setLang(HS.lang === "hi" ? "en" : "hi"));
     try { HS.platform = await HS.api("/api/platform"); } catch (_) { HS.platform = { modules: {} }; }
     HS.module = (k, fallback) => (HS.platform.modules || {})[k] || fallback;
-    if (HS.platform.temporary_storage) {
+    if (HS.platform.temporary_storage && HS.platform.demo_notices !== false) {
       document.body.prepend(el("div", { class: "banner banner-demo", role: "note" }, HS.pick(
         "Demo server without a database: things you save (lessons, attendance, notes) may not be kept or seen by others. Connect a database to save permanently.",
         "डेमो सर्वर पर डेटाबेस नहीं है: आपके सहेजे बदलाव (पाठ, उपस्थिति आदि) स्थायी नहीं हैं और दूसरों को न दिखें। स्थायी रूप से सहेजने के लिए डेटाबेस जोड़ें।")));

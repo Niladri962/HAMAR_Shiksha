@@ -39,6 +39,9 @@ class Settings(BaseSettings):
 
     # Demo data. Must be false in production; demo registry codes are rejected then.
     allow_demo_data: bool = True
+    # Yellow notices at the top of every portal page ("demonstration data", "saved
+    # changes are temporary on this demo server"). Off by default on Vercel.
+    show_demo_notices: bool = True
     # "full": all 33 districts with classes 1-8 (~3,000 students); "compact": the
     # small footprint used by the automated tests.
     demo_scale: str = "full"

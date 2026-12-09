@@ -206,6 +206,7 @@ def me(principal: Principal = Depends(get_principal), db: Session = Depends(get_
         "name": u.full_name, "login_id": u.login_id, "portal": principal.portal, "role": principal.role,
         "scope": scope, "must_change_password": u.must_change_password, "mfa_enabled": u.mfa_enabled,
         "language": u.preferred_language, "demo_mode": get_settings().allow_demo_data,
+        "demo_notices": get_settings().show_demo_notices,
         "is_demo_account": u.is_demo,
         "session_expires_at": principal.session.expires_at.isoformat() + "Z",
     }

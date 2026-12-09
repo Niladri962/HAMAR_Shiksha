@@ -30,7 +30,7 @@ def platform():
             "roadmap_languages": {"cg": "Chhattisgarhi", "gon": "Gondi", "hlb": "Halbi"},
             "demo_mode": s.allow_demo_data, "voice": {"speech_to_text": bool(s.stt_model)},
             # Serverless demo without a shared database: saved changes are not shared between server copies.
-            "temporary_storage": s.portable_sessions}
+            "temporary_storage": s.portable_sessions, "demo_notices": s.show_demo_notices}
 
 
 @router.get("/api/kb/status")

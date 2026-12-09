@@ -27,7 +27,8 @@ Without a database URL each serverless instance unpacks its own copy of the demo
 the session (`HS_PORTABLE_SESSIONS`, on automatically in this mode), and sessions last 7 days or
 until **Sign out**. Set `HS_SECRET_KEY` in Vercel so tickets are signed with your own secret.
 But changes you make (attendance, answers, appreciations) stay on the instance that saved them and
-disappear when it stops. For a stable demonstration:
+disappear when it stops. The yellow notices that say so are hidden on Vercel by default; set
+`HS_SHOW_DEMO_NOTICES=true` in the project's environment variables to show them. For a stable demonstration:
 
 1. In the Vercel project: **Storage → Create → Neon (Postgres)** and connect it to the project.
    Vercel adds `DATABASE_URL`; `api/index.py` converts it for SQLAlchemy automatically.

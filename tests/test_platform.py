@@ -346,6 +346,21 @@ def test_platform_config_and_slm_status(anon):
     cfg = anon.get("/api/platform").json()
     assert cfg["modules"]["slm"] == "Gyan SLM" and cfg["languages"] == ["en", "hi"]
     assert "gon" in cfg["roadmap_languages"]
+    assert cfg["demo_notices"] is True
+
+
+def test_demo_notices_can_be_turned_off(anon, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("HS_SHOW_DEMO_NOTICES", "false")
+    get_settings.cache_clear()
+    try:
+        assert anon.get("/api/platform").json()["demo_notices"] is False
+        me = login("math_teacher").get("/api/auth/me").json()
+        assert me["demo_mode"] is True and me["demo_notices"] is False
+    finally:
+        monkeypatch.delenv("HS_SHOW_DEMO_NOTICES")
+        get_settings.cache_clear()
     assert anon.get("/api/kb/status").status_code == 401
     st = login("math_teacher").get("/api/kb/status").json()
     assert st["documents"] >= 8 and st["chunks"] > 20 and "configured_model" in st["slm"]

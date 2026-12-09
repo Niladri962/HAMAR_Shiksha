@@ -41,6 +41,7 @@ See `.env.example`. Key settings:
 | `HS_MODULE_NAMES` | JSON | Display names of the modules (configurable until naming is approved) |
 | `HS_DATABASE_URL` | SQLite | PostgreSQL in production (`postgresql+psycopg://...`) |
 | `HS_ALLOW_DEMO_DATA` | `true` | Must be `false` in production |
+| `HS_SHOW_DEMO_NOTICES` | `true` (`false` on Vercel) | Yellow "demonstration data" / "temporary storage" notices at the top of portal pages |
 
 Production refuses to start with a default secret, demo data, insecure cookies, SQLite or the
 log notifier.
