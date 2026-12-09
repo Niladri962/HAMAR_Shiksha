@@ -598,23 +598,40 @@
 
   // ------------------------------------------------- AI video lessons --
   let videoOpen = null; // lesson id open in the editor
+  let videoJustMade = null; // the lesson returned by the last "Make video lesson"
   const REASONS = [["teacher_absent", "Subject teacher not available"], ["revision", "Revision"], ["catch_up", "Catch-up for absent students"]];
   const statusChip = (s) => el("span", { class: "chip " + (s === "published" ? "st-current" : "st-stale") }, s === "published" ? "published" : "draft");
 
   async function saathiVideo(c) {
     const [opt, mine] = await Promise.all([HS.api("/api/teacher/video-lessons/options"), HS.api("/api/teacher/video-lessons")]);
     if (videoOpen) {
-      const v = mine.find((x) => x.id === videoOpen) || await HS.api(`/api/teacher/video-lessons/${videoOpen}`).catch(() => null);
+      // The lesson just generated is used as returned: on a demo server without a shared
+      // database the list may come from another server copy that does not have it.
+      const v = mine.find((x) => x.id === videoOpen) || (videoJustMade && videoJustMade.id === videoOpen ? videoJustMade : null) ||
+        await HS.api(`/api/teacher/video-lessons/${videoOpen}`).catch(() => null);
       if (v) return videoEditor(c, v);
       videoOpen = null;
     }
     const classSel = el("select", { name: "class_id", "aria-label": "Class" }, opt.classes.map((x) => el("option", { value: x.id }, x.label)));
     const subjSel = el("select", { name: "subject_id", "aria-label": "Subject" });
+    const topicInput = el("input", { id: "vl-topic", name: "topic", required: true, minlength: "3", maxlength: "160", placeholder: "e.g. भिन्न / Fractions, Photosynthesis, हमारा छत्तीसगढ़" });
+    const topicList = el("div", { class: "row small", role: "group", "aria-label": "Chapters in this textbook" });
+    const fillTopics = () => {
+      const cl = opt.classes.find((x) => String(x.id) === classSel.value);
+      const subj = cl && cl.subjects.find((s) => String(s.id) === subjSel.value);
+      const topics = (subj && subj.topics) || [];
+      HS.mount(topicList, topics.length
+        ? [el("span", { class: "muted" }, "Chapters in this textbook:"),
+          ...topics.map((t) => el("button", { type: "button", class: "small-btn", onclick: () => { topicInput.value = t; topicInput.focus(); } }, t))]
+        : el("span", { class: "muted" }, "No textbook chapters are loaded for this subject yet; type a topic from the book."));
+    };
     const fillSubjects = () => {
       const cl = opt.classes.find((x) => String(x.id) === classSel.value);
       HS.mount(subjSel, (cl ? cl.subjects : []).map((s) => el("option", { value: s.id }, HS.pick(s.name, s.name_hi))));
+      fillTopics();
     };
     classSel.addEventListener("change", fillSubjects);
+    subjSel.addEventListener("change", fillTopics);
     fillSubjects();
     const out = el("div");
     const form = el("form", { class: "stack-sm" },
@@ -623,8 +640,7 @@
         el("div", null, el("label", null, "Subject"), subjSel),
         el("div", null, el("label", null, "Language"), el("select", { name: "language" }, el("option", { value: "hi" }, "हिंदी"), el("option", { value: "en" }, "English"))),
         el("div", null, el("label", null, "Why"), el("select", { name: "reason" }, REASONS.map(([v, l]) => el("option", { value: v }, l))))),
-      el("div", null, el("label", { for: "vl-topic" }, "Topic (as in the textbook)"),
-        el("input", { id: "vl-topic", name: "topic", required: true, minlength: "3", maxlength: "160", placeholder: "e.g. भिन्न / Fractions, Photosynthesis, हमारा छत्तीसगढ़" })),
+      el("div", { class: "stack-sm" }, el("label", { for: "vl-topic" }, "Topic (as in the textbook)"), topicInput, topicList),
       el("button", { class: "primary", type: "submit" }, "🎬 Make video lesson"), out);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -635,7 +651,7 @@
       try {
         const v = await HS.api("/api/teacher/video-lessons/generate", { method: "POST", body: {
           class_id: Number(d.class_id), subject_id: Number(d.subject_id), topic: d.topic, language: d.language, reason: d.reason } });
-        videoOpen = v.id; render();
+        videoJustMade = v; videoOpen = v.id; render();
       } catch (ex) { HS.mount(out, el("p", { class: "form-error" }, ex.message)); btn.disabled = false; }
     });
     HS.mount(c, el("div", { class: "stack" },

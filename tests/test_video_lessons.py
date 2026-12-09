@@ -77,3 +77,18 @@ def test_unknown_topic_is_refused_honestly(as_, db, fake_slm):
     r = as_("math_teacher").post("/api/teacher/video-lessons/generate", json={
         "class_id": cid, "subject_id": sid, "topic": "Quantum chromodynamics of gluon plasma"})
     assert r.status_code == 422 and "No approved textbook passage" in r.json()["detail"]
+
+
+def test_options_list_textbook_chapters_and_each_one_makes_a_lesson(as_, db):
+    """Teachers pick a topic from the chapters loaded for that class and subject;
+    every suggested chapter has textbook pages, so none is refused."""
+    t = as_("math_teacher")
+    opt = t.get("/api/teacher/video-lessons/options").json()
+    cls = next(c for c in opt["classes"] if c["grade"] == 5)
+    maths = next(s for s in cls["subjects"] if s["name"] == "Mathematics")
+    assert "Fractions" in maths["topics"] and not any(x.lower().startswith("chapter") for x in maths["topics"])
+    for topic in maths["topics"]:
+        r = t.post("/api/teacher/video-lessons/generate", json={"class_id": cls["id"], "subject_id": maths["id"],
+                                                                 "topic": topic, "language": "en"})
+        assert r.status_code == 201, (topic, r.text)
+        assert r.json()["scenes"]

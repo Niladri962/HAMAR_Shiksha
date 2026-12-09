@@ -6,6 +6,7 @@ lesson; the teacher edits and publishes it. Students of that class watch the
 published lessons; finishing one is recorded in the learner record."""
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -16,10 +17,32 @@ from sqlalchemy.orm import Session
 from app.audit import audit
 from app.database import get_db
 from app.deps import Principal, require_student, require_teacher
-from app.models import ClassSection, LearnerEvent, Subject, TeacherClassAssignment, TeacherProfile, VideoLesson
+from app.models import (ClassSection, CurriculumChunk, CurriculumDocument, LearnerEvent, Subject,
+                        TeacherClassAssignment, TeacherProfile, VideoLesson)
 from app.routers.saathi import ai_quota
 from app.scope import current_enrollment, get_class_for_teacher, not_found, teacher_class_ids
 from app.services import learner, videolesson
+
+_CHAPTER_NO = re.compile(r"^\s*(?:chapter|unit|lesson|अध्याय|पाठ|इकाई)\s*[\d०-९]+\s*[:.\-–]\s*", re.I)
+
+
+def _topics(db: Session, grades: set[int]) -> dict[tuple[int, int], list[str]]:
+    """Chapter names in the approved textbooks, by (grade, subject): topics a lesson can be made for."""
+    if not grades:
+        return {}
+    rows = db.execute(select(CurriculumChunk.grade, CurriculumChunk.subject_id, CurriculumChunk.chapter)
+                      .join(CurriculumDocument, CurriculumDocument.id == CurriculumChunk.document_id)
+                      .where(CurriculumDocument.approval_status == "approved", CurriculumChunk.grade.in_(grades),
+                             CurriculumChunk.subject_id.is_not(None), CurriculumChunk.chapter.is_not(None))
+                      .distinct().order_by(CurriculumChunk.grade, CurriculumChunk.subject_id, CurriculumChunk.chapter))
+    out: dict[tuple[int, int], list[str]] = {}
+    for grade, subject_id, chapter in rows:
+        name = _CHAPTER_NO.sub("", chapter).strip()
+        topics = out.setdefault((grade, subject_id), [])
+        if len(name) >= 3 and name not in topics:
+            topics.append(name[:160])
+    return out
+
 
 router = APIRouter(tags=["video-lessons"])
 Teacher = Depends(require_teacher)
@@ -108,11 +131,14 @@ def options(p: Principal = Teacher, db: Session = Depends(get_db)):
     q = (select(ClassSection, Subject).join(TeacherClassAssignment, TeacherClassAssignment.class_section_id == ClassSection.id)
          .join(Subject, Subject.id == TeacherClassAssignment.subject_id).where(TeacherClassAssignment.active.is_(True)))
     q = q.where(ClassSection.school_id == prof.school_id) if prof.is_head_teacher else         q.where(TeacherClassAssignment.teacher_user_id == p.user.id)
+    pairs = db.execute(q.order_by(ClassSection.grade, ClassSection.section, Subject.name)).all()
+    topics = _topics(db, {cs.grade for cs, _ in pairs})
     out: dict[int, dict] = {}
-    for cs, subj in db.execute(q.order_by(ClassSection.grade, ClassSection.section, Subject.name)):
+    for cs, subj in pairs:
         c = out.setdefault(cs.id, {"id": cs.id, "label": cs.label, "grade": cs.grade, "subjects": []})
         if all(x["id"] != subj.id for x in c["subjects"]):
-            c["subjects"].append({"id": subj.id, "name": subj.name, "name_hi": subj.name_hi})
+            c["subjects"].append({"id": subj.id, "name": subj.name, "name_hi": subj.name_hi,
+                                  "topics": topics.get((cs.grade, subj.id), [])})
     return {"classes": list(out.values()), "is_head_teacher": prof.is_head_teacher}
 
 
